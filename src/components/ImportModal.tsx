@@ -119,13 +119,14 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                   برای انتخاب فایل کلیک کنید
                 </div>
                 <div className="text-xs text-slate-500">
-                  فایل <span className="font-mono-code">output/jobs_dataset.json</span> یا{' '}
-                  <span className="font-mono-code">jobs_dataset.csv</span>
+                  فایل <span className="font-mono-code">output/jobs_dataset.json</span>،{' '}
+                  <span className="font-mono-code">jobs_dataset.csv</span> یا فایل{' '}
+                  <span className="font-mono-code">.har</span> مرورگر
                 </div>
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".json,.csv,application/json,text/csv"
+                  accept=".json,.csv,.har,.txt,application/json,text/csv"
                   onChange={handleFileChange}
                   className="hidden"
                 />

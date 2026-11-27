@@ -95,9 +95,10 @@ export const PythonToolkitView: React.FC<PythonToolkitViewProps> = ({
             بسته اسکریپت‌های پایتون لاگین و استخراج داده از جاب‌ویژن
           </h2>
           <p className="text-sm text-slate-600 leading-relaxed">
-            هر تغییری در کلیدواژه‌ها، بازه زمانی یا روش اتصال اعمال کنید، کدهای پایتون زیر به‌صورت زنده
-            به‌روزرسانی می‌شوند. اسکریپت اول مرورگر واقعی باز می‌کند تا با شماره موبایل و کد پیامکی (OTP)
-            وارد شوید و بدون ذخیره رمز عبور، نشست و توکن را آماده کند.
+            هر تغییری در کلیدواژه‌ها، بازه زمانی یا تنظیمات اعمال کنید، کدهای پایتون زیر به‌صورت زنده
+            به‌روزرسانی می‌شوند. اسکریپت احراز هویت مطابق معماری واقعی OIDC جاب‌ویژن (Bearer JWT داخل
+            sessionStorage بدون کوکی) بازنویسی شده و از ۳ روش استخراج از HAR، وارد کردن مستقیم توکن و
+            ورود با Firefox پشتیبانی می‌کند.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -346,27 +347,33 @@ export const PythonToolkitView: React.FC<PythonToolkitViewProps> = ({
           <div className="space-y-1.5">
             <div className="text-xs font-semibold text-[#0F766E]">۰۱. نصب محیط پایتون</div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              پروژه ZIP را باز کرده و با دستور <span className="font-mono-code text-slate-800">pip install -r requirements.txt</span> و{' '}
-              <span className="font-mono-code text-slate-800">playwright install chromium</span> پیش‌نیازها را نصب کنید.
+              پروژه ZIP را باز کرده و با دستور{' '}
+              <span className="font-mono-code text-slate-800">pip install -r requirements.txt</span>{' '}
+              پیش‌نیازها را نصب کنید. (برای روش HAR یا اجرای عمومی نیازی به نصب Playwright نیست.)
             </p>
           </div>
           <div className="space-y-1.5">
-            <div className="text-xs font-semibold text-[#0F766E]">۰۲. ورود امن با OTP</div>
+            <div className="text-xs font-semibold text-[#0F766E]">۰۲. استخراج توکن (HAR / Token / Firefox)</div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              فایل <span className="font-mono-code text-slate-800">01_jobvision_login.py</span> را اجرا کنید. مرورگر باز می‌شود؛ با موبایل خود وارد جاب‌ویژن شوید تا نشست و توکن ذخیره شود.
+              سریع‌ترین روش: با دستور{' '}
+              <span className="font-mono-code text-slate-800">python 01_jobvision_login.py --from-har file.har</span>{' '}
+              توکن Bearer و clientId را از فایل HAR مرورگر استخراج و تأیید کنید (بدون درگیری با Arcaptcha).
             </p>
           </div>
           <div className="space-y-1.5">
             <div className="text-xs font-semibold text-[#0F766E]">۰۳. استخراج و ادغام آرشیو</div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              با اجرای <span className="font-mono-code text-slate-800">02_jobvision_scraper.py</span> آگهی‌ها استخراج و در{' '}
+              فایل <span className="font-mono-code text-slate-800">02_jobvision_scraper.py</span> را اجرا کنید (حتی بدون لاگین با{' '}
+              <span className="font-mono-code text-slate-800">--no-auth</span> هم کار می‌کند). نتایج در{' '}
               <span className="font-mono-code text-slate-800">output/jobs_dataset.json</span> ذخیره و با دفعات قبلی ادغام می‌شوند.
             </p>
           </div>
           <div className="space-y-1.5">
             <div className="text-xs font-semibold text-[#0F766E]">۰۴. تحلیل بصری و اکسل</div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              هم می‌توانید با <span className="font-mono-code text-slate-800">03_analyze_market.py</span> خروجی اکسل بگیرید و هم فایل JSON را مستقیماً در همین داشبورد آپلود کنید.
+              با <span className="font-mono-code text-slate-800">03_analyze_market.py</span> گزارش اکسل بسازید یا فایل{' '}
+              <span className="font-mono-code text-slate-800">jobs_dataset.json</span> و حتی فایل{' '}
+              <span className="font-mono-code text-slate-800">.har</span> را مستقیماً در همین داشبورد آپلود کنید.
             </p>
           </div>
         </div>

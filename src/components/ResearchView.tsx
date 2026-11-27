@@ -11,7 +11,8 @@ const DEVTOOLS_SAMPLE_PAYLOAD = `{
   "keyword": "LLM",
   "pageSize": 30,
   "requestedPage": 1,
-  "sortBy": 1
+  "sortBy": 0,
+  "searchId": null
 }`;
 
 const MCP_CONFIG_SNIPPET = `{
@@ -135,7 +136,7 @@ export const ResearchView: React.FC = () => {
               <code>{DEVTOOLS_SAMPLE_PAYLOAD}</code>
             </pre>
             <div className="px-5 py-3 text-xs text-slate-600 leading-relaxed">
-              نکته سریع: اگر می‌خواهید بدون اجرای پایتون هم داده زنده را تست کنید، در مرورگر خود تب Network را روی صفحه jobvision.ir/jobs باز کنید، پاسخ درخواست JobPost/List را کپی کرده و در پنجره «بارگذاری فایل JSON/CSV» همین برنامه پیست کنید.
+              نکته سریع: اگر می‌خواهید بدون اجرای پایتون هم داده زنده را تحلیل کنید، در مرورگر خود روی صفحه jobvision.ir/jobs از تب Network خروجی HAR بگیرید (یا پاسخ JobPost/List را کپی کنید) و مستقیماً در پنجره «بارگذاری فایل JSON/CSV/HAR» همین برنامه آپلود کنید.
             </div>
           </div>
 

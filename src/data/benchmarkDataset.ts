@@ -791,10 +791,11 @@ function computeDaysAgo(dateStr: unknown): { iso: string; daysAgo: number } {
 }
 
 /**
- * Parses either:
+ * Parses:
  * 1) Normalized `jobs_dataset.json` produced by `02_jobvision_scraper.py`
  * 2) Raw JobVision API JSON (`data.jobPosts` or `jobPosts` from `candidateapi.jobvision.ir/api/v1/JobPost/List`)
- * 3) CSV exported by the Python collector
+ * 3) Full browser `.har` archive containing `JobPost/List` responses
+ * 4) CSV exported by the Python collector
  */
 export function parseUploadedJobs(rawText: string, fileName = 'data.json'): { jobs: JobRecord[]; error?: string } {
   const trimmed = rawText.trim();
@@ -802,7 +803,7 @@ export function parseUploadedJobs(rawText: string, fileName = 'data.json'): { jo
     return { jobs: [], error: 'فایل یا متن ورودی خالی است.' };
   }
 
-  // Try JSON first
+  // Try JSON / HAR first
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     try {
       const parsed = JSON.parse(trimmed);
@@ -810,6 +811,36 @@ export function parseUploadedJobs(rawText: string, fileName = 'data.json'): { jo
 
       if (Array.isArray(parsed)) {
         items = parsed;
+      } else if (parsed?.log?.entries && Array.isArray(parsed.log.entries)) {
+        // Browser HAR archive: extract all JobPost/List JSON responses automatically
+        const seen = new Set<string>();
+        for (const entry of parsed.log.entries) {
+          const url = String(entry?.request?.url ?? '').toLowerCase();
+          if (!url.includes('jobpost/list')) continue;
+          const bodyText = entry?.response?.content?.text;
+          if (typeof bodyText !== 'string' || !bodyText.trim()) continue;
+          try {
+            const inner = JSON.parse(bodyText);
+            const posts = inner?.data?.jobPosts ?? inner?.jobPosts ?? [];
+            if (Array.isArray(posts)) {
+              for (const post of posts) {
+                const pid = String(post?.id ?? '');
+                if (pid && !seen.has(pid)) {
+                  seen.add(pid);
+                  items.push(post);
+                }
+              }
+            }
+          } catch {
+            // Skip malformed entry
+          }
+        }
+        if (items.length === 0) {
+          return {
+            jobs: [],
+            error: 'در این فایل HAR هیچ پاسخ JobPost/List با داده شغلی پیدا نشد. ابتدا در صفحه jobvision.ir/jobs جست‌وجو کنید و سپس HAR بگیرید.',
+          };
+        }
       } else if (parsed?.data?.jobPosts && Array.isArray(parsed.data.jobPosts)) {
         items = parsed.data.jobPosts;
       } else if (parsed?.jobPosts && Array.isArray(parsed.jobPosts)) {
@@ -819,12 +850,12 @@ export function parseUploadedJobs(rawText: string, fileName = 'data.json'): { jo
       } else {
         return {
           jobs: [],
-          error: 'ساختار JSON شناخته نشد. لطفاً آرایه آگهی‌ها یا خروجی JobPost/List جاب‌ویژن را وارد کنید.',
+          error: 'ساختار JSON شناخته نشد. لطفاً خروجی اسکریپت، پاسخ JobPost/List یا فایل HAR جاب‌ویژن را وارد کنید.',
         };
       }
 
       const records: JobRecord[] = items.map((item, idx) => {
-        const title = String(item.title ?? item.rawTitle ?? item.jobTitle ?? 'موقعیت هوش مصنوعی');
+        const title = String(item.title ?? item.rawTitle ?? item.jobTitle ?? 'موقعیت شغلی');
         const companyObj = item.company as Record<string, unknown> | string | undefined;
         const company =
           typeof companyObj === 'string'
@@ -835,11 +866,12 @@ export function parseUploadedJobs(rawText: string, fileName = 'data.json'): { jo
         const city = String(
           item.city ??
             (locObj?.city as Record<string, unknown> | undefined)?.titleFa ??
+            (locObj?.province as Record<string, unknown> | undefined)?.titleFa ??
             locObj?.cityName ??
             'تهران'
         );
 
-        const salaryObj = item.salary as Record<string, unknown> | string | undefined;
+        const salaryObj = item.salary as Record<string, unknown> | string | null | undefined;
         const salaryText =
           typeof salaryObj === 'string'
             ? salaryObj
@@ -850,37 +882,87 @@ export function parseUploadedJobs(rawText: string, fileName = 'data.json'): { jo
             ? item.salaryMinM
             : typeof item.salary_min_m === 'number'
               ? item.salary_min_m
-              : null;
+              : typeof (salaryObj as Record<string, unknown> | null)?.min === 'number' &&
+                  Number((salaryObj as Record<string, unknown>).min) > 0
+                ? Number((salaryObj as Record<string, unknown>).min)
+                : null;
         let salaryMaxM: number | null =
           typeof item.salaryMaxM === 'number'
             ? item.salaryMaxM
             : typeof item.salary_max_m === 'number'
               ? item.salary_max_m
-              : null;
+              : typeof (salaryObj as Record<string, unknown> | null)?.max === 'number' &&
+                  Number((salaryObj as Record<string, unknown>).max) > 0
+                ? Number((salaryObj as Record<string, unknown>).max)
+                : null;
 
         if (salaryMinM === null && salaryText) {
           const extracted = parseSalaryFromText(salaryText);
           salaryMinM = extracted.min;
           salaryMaxM = extracted.max;
         }
+        if (salaryMinM !== null && salaryMaxM === null) salaryMaxM = salaryMinM;
+        if (salaryMaxM !== null && salaryMinM === null) salaryMinM = salaryMaxM;
 
+        const firstAct = item.firstActivationTime as Record<string, unknown> | undefined;
         const actObj = item.activationTime as Record<string, unknown> | string | undefined;
         const rawDate =
           item.postedDate ??
           item.posted_date ??
+          firstAct?.date ??
           (typeof actObj === 'object' ? actObj?.date ?? actObj?.beautifyFa : actObj);
-        const { iso, daysAgo } =
+        const passedDays =
           typeof item.daysAgo === 'number'
-            ? { iso: typeof item.postedDate === 'string' ? item.postedDate : isoDateDaysAgo(item.daysAgo), daysAgo: item.daysAgo }
-            : computeDaysAgo(rawDate);
+            ? item.daysAgo
+            : typeof (actObj as Record<string, unknown> | undefined)?.passedDays === 'number'
+              ? Number((actObj as Record<string, unknown>).passedDays)
+              : null;
 
-        const rawSkills = Array.isArray(item.skills)
+        const computedDate = computeDaysAgo(rawDate);
+        const iso = typeof item.postedDate === 'string' ? item.postedDate : computedDate.iso;
+        const daysAgo = passedDays !== null ? passedDays : computedDate.daysAgo;
+
+        const propsObj = item.properties as Record<string, unknown> | undefined;
+        const workTypeObj = item.workType as Record<string, unknown> | string | undefined;
+        const workTypeStr =
+          typeof workTypeObj === 'string' ? workTypeObj : String(workTypeObj?.titleFa ?? '');
+        const labelsArr = Array.isArray(item.labels) ? item.labels.map(String) : [];
+
+        const seniorityObj = item.seniorityLevel as Record<string, unknown> | string | undefined;
+        const seniorityRaw =
+          item.seniority ??
+          (typeof seniorityObj === 'string'
+            ? seniorityObj
+            : `${String(seniorityObj?.titleFa ?? '')} ${String(seniorityObj?.titleEn ?? '')}`);
+
+        const rawSkills: string[] = Array.isArray(item.skills)
           ? item.skills.map((s) => (typeof s === 'string' ? s : String((s as Record<string, unknown>)?.titleFa ?? '')))
           : typeof item.skills === 'string'
             ? item.skills.split(/[،,|;]/).map((s) => s.trim()).filter(Boolean)
             : [];
 
-        const summary = String(item.summary ?? item.description ?? item.rawDescription ?? '').slice(0, 320);
+        if (Array.isArray(item.jobCategories)) {
+          for (const cat of item.jobCategories) {
+            const cTitle = (cat as Record<string, unknown>)?.titleFa;
+            if (typeof cTitle === 'string' && cTitle && !rawSkills.includes(cTitle)) {
+              rawSkills.push(cTitle);
+            }
+          }
+        }
+        for (const lbl of labelsArr) {
+          if (lbl && !rawSkills.includes(lbl)) rawSkills.push(lbl);
+        }
+
+        const industryObj = item.industry as Record<string, unknown> | string | undefined;
+        const industryStr =
+          typeof industryObj === 'string' ? industryObj : String(industryObj?.titleFa ?? '');
+
+        const summary =
+          String(item.summary ?? item.description ?? item.rawDescription ?? '').slice(0, 320) ||
+          [industryStr ? `صنعت: ${industryStr}` : '', workTypeStr ? `نوع همکاری: ${workTypeStr}` : '']
+            .filter(Boolean)
+            .join(' · ');
+
         const combinedText = `${title} ${rawSkills.join(' ')} ${summary}`;
         const matchedTopics = detectTopicsFromText(combinedText);
 
@@ -898,8 +980,11 @@ export function parseUploadedJobs(rawText: string, fileName = 'data.json'): { jo
           company,
           board: (item.board as JobRecord['board']) ?? 'JobVision',
           city,
-          workMode: normalizeWorkMode(item.workMode ?? item.work_mode ?? item.workType, Boolean(item.isRemote)),
-          seniority: normalizeSeniority(item.seniority ?? item.seniorityLevel, title),
+          workMode: normalizeWorkMode(
+            `${String(item.workMode ?? item.work_mode ?? workTypeStr)} ${labelsArr.join(' ')}`,
+            Boolean(item.isRemote ?? propsObj?.isRemote)
+          ),
+          seniority: normalizeSeniority(seniorityRaw, title),
           salaryMinM,
           salaryMaxM,
           salaryRawText:
@@ -907,7 +992,7 @@ export function parseUploadedJobs(rawText: string, fileName = 'data.json'): { jo
             (salaryMinM && salaryMaxM ? `${salaryMinM} تا ${salaryMaxM} میلیون تومان` : 'توافقی'),
           postedDate: iso,
           daysAgo,
-          skills: rawSkills.length > 0 ? rawSkills : ['LLM', 'Python'],
+          skills: rawSkills.length > 0 ? rawSkills : ['JobVision'],
           matchedTopics,
           url,
           summary: summary || 'استخراج‌شده از فایل ورودی کاربر',

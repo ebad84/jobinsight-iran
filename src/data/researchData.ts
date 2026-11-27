@@ -29,56 +29,56 @@ export const JOBVISION_ENDPOINTS: ApiEndpointNote[] = [
     method: 'POST',
     path: 'https://candidateapi.jobvision.ir/api/v1/JobPost/List',
     purposeFa:
-      'اندپوینت اصلی جست‌وجو و صفحه‌بندی آگهی‌های شغلی (SPA). کلیدواژه، شهر، بازه حقوق، دورکاری و شماره صفحه در بدنه JSON ارسال می‌شود.',
-    authRequired: 'عمومی + اختیاری Bearer (با لاگین دسترسی به جزئیات کامل و وضعیت ارسال رزومه باز می‌شود)',
-    keyFields: ['data.jobPosts[].id', 'rawTitle', 'salary.titleFa', 'activationTime.date', 'company.nameFa', 'workType', 'isRemote'],
+      'اندپوینت اصلی جست‌وجو و صفحه‌بندی آگهی‌ها. مقدار sortBy=0 به معنی جدیدترین، 1 مرتبط‌ترین و 2 بیشترین حقوق است. هدرهای Angular شامل Web-App-Version، Page-Route، ngsw-bypass و clientId همراه درخواست ارسال می‌شوند.',
+    authRequired: 'بدون کوکی! احراز هویت با OIDC Bearer JWT (صادرشده از account.jobvision.ir با اعتبار ۲۴ ساعته؛ در حالت عمومی نیز قابل فراخوانی است)',
+    keyFields: ['data.jobPosts[].id', 'title', 'salary.{min,max,titleFa}', 'activationTime.{passedDays,date}', 'firstActivationTime.date', 'properties.isRemote', 'seniorityLevel.titleFa'],
+  },
+  {
+    method: 'GET',
+    path: 'https://candidateapi.jobvision.ir/api/v1/JobPost/GetAllSearchFilters',
+    purposeFa:
+      'دریافت کامل شناسه‌های رسمی فیلترهای جست‌وجو شامل بازه‌های حقوق (salaryRanges)، بازه‌های زمانی (timeRanges)، سطوح ارشدیت، صنایع و دسته‌های شغلی.',
+    authRequired: 'عمومی / اختیاری Bearer JWT',
+    keyFields: ['salaryRanges[]', 'timeRanges[]', 'seniorityLevels[]', 'jobCategories[]', 'industries[]'],
   },
   {
     method: 'GET',
     path: 'https://candidateapi.jobvision.ir/api/v1/JobPost/GetDetail?jobPostId={id}',
     purposeFa:
-      'دریافت متن کامل شرح شغل، مهارت‌های نرم‌افزاری، سابقه کار مورد نیاز، مزایا و رده ارشدیت هر آگهی به تفکیک.',
-    authRequired: 'توکن سشن کاربر (برای مشاهده تطابق رزومه و برخی جزئیات تکمیلی)',
+      'دریافت متن کامل شرح شغل، مهارت‌های نرم‌افزاری (softwareSkills)، سابقه کار مرتبط و مزایای هر آگهی به تفکیک.',
+    authRequired: 'اختیاری Bearer JWT (با توکن، امتیاز تطابق رزومه نیز برگردانده می‌شود)',
     keyFields: ['description', 'softwareSkills[]', 'requiredExperience', 'seniorityLevel', 'salary', 'company'],
   },
   {
     method: 'GET',
-    path: 'https://jobvision.ir/jobs/keyword/{keyword}?page={n}',
+    path: 'https://candidateapi.jobvision.ir/api/v1/Header/GetCandidateHeaderInfo',
     purposeFa:
-      'صفحات وب SSR/SPA مبتنی بر کلیدواژه؛ مناسب برای استخراج سریع از طریق Playwright Network Interception وقتی ساختار بدنه API تغییر می‌کند.',
-    authRequired: 'کوکی مرورگر پس از لاگین با OTP',
-    keyFields: ['DOM Cards', 'Intercepted XHR JSON', 'Total Count'],
-  },
-  {
-    method: 'GET',
-    path: 'https://jobvision.ir/salary-calculator',
-    purposeFa:
-      'ماشین‌حساب رسمی حقوق و دستمزد جاب‌ویژن مبتنی بر نظرسنجی سالانه (بدون API عمومی مستند)؛ بهترین مرجع برای مقایسه حقوق اعلامی آگهی‌ها با واقعیت بازار.',
-    authRequired: 'وب (مشاهده مستقیم در مرورگر)',
-    keyFields: ['میانه حقوق دریافتی', 'چارک اول و سوم (P25/P75)', 'تفکیک تهران و شهرهای بزرگ'],
+      'اندپوینت سبک برای تست اعتبار توکن Bearer پس از استخراج از فایل HAR یا مرورگر (پاسخ 200 با isSuccess: true یعنی توکن سالم است).',
+    authRequired: 'الزامی: Authorization: Bearer <jwt>',
+    keyFields: ['isSuccess', 'data.countOfRecommendedJobPosts', 'data.cvCompletionPercentage'],
   },
 ];
 
 export const JOBVISION_FINDINGS = [
   {
-    titleFa: 'چرا روش لاگین مرورگر واقعی (Playwright) از لاگین مستقیم با Requests بهتر است؟',
+    titleFa: 'تحلیل واقعی کوکی‌ها و علت خطای لاگین قبلی (کشف‌شده از HAR)',
     bodyFa:
-      'جاب‌ویژن برای ورود کاربران از احراز هویت شماره‌موبایل + کد تایید پیامکی (OTP) و لایه محافظتی ArvanCloud / ضدبات استفاده می‌کند. در اسکریپت اول (01_jobvision_login.py)، مرورگر Chromium به‌صورت واقعی باز می‌شود تا شما با شماره موبایل خودتان و بدون ذخیره‌سازی رمز در کد، لاگین کنید؛ سپس اسکریپت به‌صورت خودکار نشست مرورگر (storage_state.json) و هدر Authorization (Bearer Token) را ذخیره می‌کند.',
+      'سرویس candidateapi.jobvision.ir اصلاً از کوکی برای احراز هویت استفاده نمی‌کند! کوکی‌های روی دامنه jobvision.ir فقط cw_conversation (ویجت چت)، redirect_after_reg و SERVERID (لودبالانسر) هستند. احراز هویت واقعی از طریق IdentityServer روی account.jobvision.ir انجام شده و یک JWT Bearer با اعتبار ۲۴ ساعته در sessionStorage ذخیره می‌شود (نه localStorage و نه کوکی). به علاوه، فرم ورود از Arcaptcha استفاده می‌کند که در Chromium پیش‌فرض Playwright حساس است.',
   },
   {
-    titleFa: 'نکته کلیدی درباره داده‌های حقوق در جاب‌ویژن (اعلامی در مقابل توافقی)',
+    titleFa: 'راه‌حل تضمینی بدون خطای کپچا: استخراج خودکار از HAR یا فایرفاکس',
     bodyFa:
-      'در آگهی‌های هوش مصنوعی ایران، معمولاً ۳۰ تا ۴۵ درصد موقعیت‌ها حقوق را «توافقی» ثبت می‌کنند و مابقی یک بازه عددی (مثلاً ۶۰ تا ۸۰ میلیون تومان) اعلام می‌کنند. اسکریپت تحلیل ما هم نرخ شفافیت حقوق را حساب می‌کند و هم میانه (Median)، چارک ۲۵٪ و چارک ۷۵٪ را روی آگهی‌های دارای حقوق محاسبه می‌کند تا اعداد پرت (Outliers) تحلیل را خراب نکنند.',
+      'در نسخه جدید اسکریپت 01_jobvision_login.py، ساده‌ترین و بی‌دردسرترین روش این است که در مرورگر عادی خود وارد جاب‌ویژن شوید، فایل HAR بگیرید و با دستور --from-har توکن Bearer، مقدار clientId و نسخه Web-App-Version را استخراج کنید. هم‌چنین حالت لاگین تعاملی به Firefox تغییر یافته و sessionStorage را هم می‌خواند.',
   },
   {
-    titleFa: 'تفاوت بازه ۷ روزه، ۳۰ روزه و ۹۰ روزه در استخراج داده',
+    titleFa: 'ساختار دقیق فیلد حقوق و زمان انتشار در پاسخ واقعی API',
     bodyFa:
-      'جاب‌ویژن معمولاً آگهی‌های فعال ۳۰ تا ۶۰ روز گذشته را در نتایج جست‌وجو نگه می‌دارد و آگهی‌های منقضی‌شده از لیست زنده حذف می‌شوند. بنابراین برای داشتن آرشیو واقعی ۳ ماهه (۹۰ روزه)، بهترین رویکرد اجرای هفتگی اسکریپت 02_jobvision_scraper.py و ادغام خودکار (Deduplicate با job_id) در فایل jobs_dataset.json است تا تاریخچه کامل ۳ ماهه بدون از دست رفتن آگهی‌های منقضی‌شده شکل بگیرد.',
+      'خوشبختانه پاسخ JobPost/List مقادیر عددی حقوق را مستقیم در فیلدهای salary.min و salary.max (بر حسب میلیون تومان، مثلاً 40 و 80) و زمان انتشار را در activationTime.passedDays و firstActivationTime.date برمی‌گرداند. همچنین کد مرتب‌سازی جدیدترین در کلاینت جاب‌ویژن sortBy=0 است (نه 1).',
   },
   {
-    titleFa: 'محدودیت نرخ درخواست (Rate Limiting) و ArvanCloud',
+    titleFa: 'ساخت آرشیو دقیق ۳ ماهه (۹۰ روزه) با اجرای هفتگی',
     bodyFa:
-      'ارسال درخواست‌های پشت‌سرهم با کتابخانه requests ساده ممکن است به‌دلیل اثر انگشت TLS بلاک شود. در اسکریپت جمع‌آوری از کتابخانه curl_cffi (با impersonate="chrome124") به همراه تاخیر تصادفی (۲ تا ۴ ثانیه) و حالت پشتیبان Playwright Network Interception استفاده کرده‌ایم تا درخواست‌ها کاملاً شبیه مرورگر واقعی ارسال شوند.',
+      'بازه فیلتر داخلی جاب‌ویژن تا یک ماه اخیر (searchTimeRange=4) است و آگهی‌های منقضی‌شده پس از ۴۰ تا ۶۰ روز حذف می‌شوند. اسکریپت 02_jobvision_scraper.py در هر اجرا خروجی جدید را با فایل قبلی output/jobs_dataset.json بر اساس id ادغام می‌کند تا تاریخچه کامل ۹۰ روزه بسازید.',
   },
 ];
 
