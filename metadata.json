@@ -1,0 +1,6 @@
+{
+  "name": "رصد بازار کار هوش مصنوعی ایران (جاب‌ویژن)",
+  "description": "داشبورد تحلیل بازار کار و حقوق متخصصان LLM، RAG و Fine-tuning در ایران به همراه اسکریپت‌های پایتون استخراج داده از جاب‌ویژن و مستندات فنی.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
