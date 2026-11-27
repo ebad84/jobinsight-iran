@@ -12,6 +12,7 @@ import {
   Upload,
   Menu,
   X,
+  Presentation,
 } from 'lucide-react';
 import { DataSourceMode, JobRecord, PdfTopicId, ScraperConfig } from './types/jobs';
 import { BENCHMARK_JOBS } from './data/benchmarkDataset';
@@ -20,9 +21,10 @@ import { AnalyticsView } from './components/AnalyticsView';
 import { PythonToolkitView } from './components/PythonToolkitView';
 import { ResearchView } from './components/ResearchView';
 import { PdfMapperView } from './components/PdfMapperView';
+import { PresentationHubView } from './components/PresentationHubView';
 import { ImportModal } from './components/ImportModal';
 
-type ActiveSection = 'analytics' | 'scripts' | 'research' | 'pdf_mapper';
+type ActiveSection = 'presentation' | 'analytics' | 'scripts' | 'research' | 'pdf_mapper';
 
 const NAV_ITEMS: Array<{
   id: ActiveSection;
@@ -30,6 +32,12 @@ const NAV_ITEMS: Array<{
   breadcrumb: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
+  {
+    id: 'presentation',
+    label: 'ارائه و متن سخنرانی',
+    breadcrumb: 'ارائه تعاملی HTML و متن کامل سخنرانی (داده‌های واقعی)',
+    icon: Presentation,
+  },
   {
     id: 'analytics',
     label: 'تحلیل بازار و حقوق',
@@ -59,9 +67,10 @@ const NAV_ITEMS: Array<{
 const ALL_TOPIC_IDS: PdfTopicId[] = PDF_TOPIC_CLUSTERS.map((c) => c.id);
 
 export default function App() {
-  const [activeSection, setActiveSection] = useState<ActiveSection>('analytics');
+  const [activeSection, setActiveSection] = useState<ActiveSection>('presentation');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [loadingRealDataset, setLoadingRealDataset] = useState(false);
 
   const [dataSourceMode, setDataSourceMode] = useState<DataSourceMode>('benchmark');
   const [importedFileName, setImportedFileName] = useState<string | null>(null);
@@ -97,6 +106,28 @@ export default function App() {
     setJobs(BENCHMARK_JOBS);
     setDataSourceMode('benchmark');
     setImportedFileName(null);
+  };
+
+  const handleLoadRealDataset = async () => {
+    if (dataSourceMode === 'imported' && importedFileName === 'jobs_dataset.json (جاب‌ویژن)') {
+      setActiveSection('analytics');
+      return;
+    }
+    setLoadingRealDataset(true);
+    try {
+      const res = await fetch('/assets/aistudio/jobs_dataset_a8fb6c4e.json');
+      if (res.ok) {
+        const parsed = await res.json();
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setJobs(parsed as JobRecord[]);
+          setDataSourceMode('imported');
+          setImportedFileName('jobs_dataset.json (جاب‌ویژن)');
+          setActiveSection('analytics');
+        }
+      }
+    } finally {
+      setLoadingRealDataset(false);
+    }
   };
 
   const currentNav = NAV_ITEMS.find((n) => n.id === activeSection) ?? NAV_ITEMS[0];
@@ -209,6 +240,16 @@ export default function App() {
 
         {/* Main Workspace Container */}
         <main className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          {activeSection === 'presentation' && (
+            <PresentationHubView
+              onLoadRealDataset={handleLoadRealDataset}
+              isLoadingDataset={loadingRealDataset}
+              isRealDatasetActive={
+                dataSourceMode === 'imported' && importedFileName === 'jobs_dataset.json (جاب‌ویژن)'
+              }
+            />
+          )}
+
           {activeSection === 'analytics' && (
             <AnalyticsView
               jobs={jobs}
